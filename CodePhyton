@@ -1,0 +1,79 @@
+mport numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix, classification_report, accuracy_score
+
+# 1. SIMULACIÓN DE DATASET DE TRANSACCIONES (120 registros históricos)
+np.random.seed(24)
+
+monto_usd = np.random.uniform(5, 500, 120)       # Compras entre $5 y $500 USD
+intentos_pago = np.random.randint(1, 6, 120)     # Intentos fallidos de ingresar la tarjeta (1 a 5)
+hora_compra = np.random.uniform(0, 24, 120)      # Hora del día en formato 24h (0 a 24)
+
+# Construcción del DataFrame para análisis
+df_compras = pd.DataFrame({
+    'Monto_USD': monto_usd,
+    'Intentos_Tarjeta': intentos_pago,
+    'Hora_Dia': hora_compra
+})
+
+# Lógica lógica/matemática para simular el fraude (1 = Fraude, 0 = Legítima)
+# El riesgo se eleva con montos altos, fallos repetidos de clave y compras de madrugada
+puntuacion_riesgo = (df_compras['Monto_USD'] * 0.01) + (df_compras['Intentos_Tarjeta'] * 1.2) - (df_compras['Hora_Dia'] * 0.1)
+df_compras['Es_Fraude'] = np.where(puntuacion_riesgo > 2.5, 1, 0)
+
+# 2. SEPARACIÓN DE DATOS PARA ENTRENAMIENTO Y VALIDACIÓN
+X = df_compras[['Monto_USD', 'Intentos_Tarjeta', 'Hora_Dia']]
+y = df_compras['Es_Fraude']
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=24)
+
+# 3. CONFIGURACIÓN Y ENTRENAMIENTO DEL MODELO DE REGRESIÓN LOGÍSTICA
+modelo_antifraude = LogisticRegression()
+modelo_antifraude.fit(X_train, y_train)
+
+# 4. EVALUACIÓN Y EXTRACCIÓN DE MÉTRICAS EN CONSOLA
+y_pred = modelo_antifraude.predict(X_test)
+exactitud = accuracy_score(y_test, y_pred)
+
+print("====================================================")
+print("     MÉTRICAS DEL SISTEMA DE SEGURIDAD (IA)         ")
+print("====================================================")
+print(f"Exactitud de Detección (Accuracy): {exactitud * 100:.2f}%\n")
+print("Reporte de Clasificación de Riesgo:")
+print(classification_report(y_test, y_pred))
+
+# 5. CASO PRÁCTICO EN TIEMPO REAL (Evaluación de una transacción entrante)
+# Perfil: Compra de $450 USD, 4 intentos fallidos de tarjeta, realizada a las 2:30 AM (2.5h)
+transaccion_sospechosa = np.array([[450.0, 4, 2.5]])
+prediccion = modelo_antifraude.predict(transaccion_sospechosa)
+probabilidad = modelo_antifraude.predict_proba(transaccion_sospechosa)[0][1]
+
+print("====================================================")
+print("         ANÁLISIS DE TRANSACCIÓN ENTRANTE           ")
+print("====================================================")
+print(f"Probabilidad estimada de Fraude: {probabilidad * 100:.2f}%")
+if prediccion[0] == 1:
+    print("ALERTA: Transacción Bloqueada Automáticamente. Requiere verificación humana.")
+else:
+    print("Transacción Autorizada de manera segura.")
+
+# 6. GENERACIÓN GRÁFICA DE LA MATRIZ DE CONFUSIÓN
+matriz = confusion_matrix(y_test, y_pred)
+plt.figure(figsize=(5,4))
+plt.imshow(matriz, cmap='Reds', interpolation='nearest')
+plt.title('Matriz de Confusión - Filtro Antifraude')
+plt.colorbar()
+plt.xticks([0, 1], ['Legítima (0)', 'Fraude (1)'])
+plt.yticks([0, 1], ['Legítima (0)', 'Fraude (1)'])
+plt.xlabel('Clasificación de la IA')
+plt.ylabel('Estado Real de la Tarjeta')
+
+# Añadir los valores numéricos dentro de los cuadrantes
+for i in range(2):
+    for j in range(2):
+        plt.text(j, i, str(matriz[i, j]), ha='center', va='center', color='black', fontsize=14)
+
+plt.tight_layout()
+plt.show()
